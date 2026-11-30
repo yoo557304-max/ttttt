@@ -6,6 +6,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -36,9 +37,12 @@ jobs:
           gradle-version: '8.11.1'
 
       - name: Install Android SDK platform 37
+        timeout-minutes: 10
         run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37"
+          SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+          yes | $SDKM --licenses > /dev/null 2>&1 || true
+          yes | $SDKM "platforms;android-37" || true
+          $SDKM --list_installed | grep "android-37"
 
       - name: Build debug APK
         run: cd "$PROJECT_DIR" && gradle assembleDebug --no-daemon

@@ -1,0 +1,45 @@
+name: Build APK
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: |
+          set -e
+          ZIP=$(ls *.zip | head -n 1)
+          mkdir -p src_unzipped
+          unzip -q "$ZIP" -d src_unzipped
+          GR=$(find src_unzipped -name settings.gradle | head -n 1)
+          echo "PROJECT_DIR=$(dirname "$GR")" >> $GITHUB_ENV
+
+      - name: Signing key
+        run: |
+          if [ -f works7-debug.keystore ]; then
+            cp works7-debug.keystore "$PROJECT_DIR/app/works7-debug.keystore"
+          else
+            keytool -genkeypair -keystore "$PROJECT_DIR/app/works7-debug.keystore" -storetype pkcs12 -storepass works7pass -keypass works7pass -alias works7 -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Works7"
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build debug APK
+        run: cd "$PROJECT_DIR" && gradle assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Works7-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
